@@ -125,8 +125,16 @@
           <input id="q_rate" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off">
         </label>
         <label class="field">
-          <span>Date</span>
+          <span>First night</span>
           <input id="q_date" type="date">
+        </label>
+        <label class="field checkline span2">
+          <input id="q_pernight" type="checkbox" checked>
+          <span>One line per night (dated consecutively)</span>
+        </label>
+        <label class="field checkline span2">
+          <input id="q_withfees" type="checkbox">
+          <span>Repeat taxes &amp; fees under each night</span>
         </label>
       </div>
       <button id="btnAddRoom" class="btn btn-soft full" type="button">+ Add room charge</button>
@@ -179,31 +187,25 @@
     </details>
 
     <details class="group" open>
-      <summary>Tax</summary>
-      <div class="grid">
-        <label class="field checkline span2">
-          <input id="t_enabled" type="checkbox">
-          <span>Add a tax line automatically</span>
-        </label>
-        <label class="field">
-          <span>Tax label</span>
-          <input id="t_label" type="text" placeholder="Tax" autocomplete="off">
-        </label>
-        <label class="field">
-          <span>Tax rate %</span>
-          <div class="rate-wrap">
-            <input id="t_rate" type="number" min="0" max="100" step="0.01" placeholder="0">
-            <input id="t_range" type="range" min="0" max="100" step="0.5" value="0">
-          </div>
-        </label>
+      <summary>Taxes &amp; fees</summary>
+      <div id="feeList" class="fee-list"></div>
+      <div class="fee-add">
+        <select id="feePreset" class="mini-select"></select>
+        <button id="btnAddFee" class="btn btn-soft" type="button">+ Add</button>
       </div>
-      <p class="hint">Applies to the sum of all <strong>debit</strong> lines below. Range 0–100%.</p>
+      <div id="feeSummary" class="fee-summary"></div>
+      <p class="hint">A <strong>%</strong> row is charged on the sum of every debit (charge) line —
+        so add your room charge first, or the tax has nothing to apply to. A <strong>flat</strong>
+        row is a fixed amount. Each row prints as its own line on the folio.</p>
     </details>
 
     <details class="group" open>
       <summary>Charges &amp; payments</summary>
       <div id="lineList" class="line-list"></div>
-      <button id="btnAddLine" class="btn btn-soft full" type="button">+ Add blank line</button>
+      <div class="fee-add">
+        <select id="chargePreset" class="mini-select"></select>
+        <button id="btnAddPreset" class="btn btn-soft" type="button">+ Add line</button>
+      </div>
     </details>
 
     <details class="group">

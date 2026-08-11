@@ -17,10 +17,10 @@ Works in Chrome, Edge, Safari and Firefox.
 |---|---|
 | **Guest** | Name, folio / reservation number, email, phone |
 | **Stay & reservation** | Check-in, check-out, nights, source, IDs, cancellation fee |
-| **Add room charge** | Pick a room type + nights + rate → adds a priced line |
+| **Add room charge** | Room type + nights + rate → one priced line per night |
 | **Add payment** | Card type, last 4, status, gateway note → adds a credit line |
-| **Tax** | Optional auto tax line, any rate from 0 to 100 % |
-| **Charges & payments** | Every line, fully editable, reorderable |
+| **Taxes & fees** | Any number of named taxes/fees — State Tax, CC Processing Fee, … |
+| **Charges & payments** | Every line, fully editable, reorderable, with presets |
 | **Document header** | Printed timestamp, header titles, balance-due row |
 
 **Every field is optional.** Anything left blank simply doesn't print, and a section
@@ -34,11 +34,24 @@ with nothing in it is dropped from the folio entirely.
 
 Available in the *Add room charge* picker, and as suggestions on each line's ROOM box.
 
-### Tax
+### Taxes & fees
 
-Tick **Add a tax line automatically** and set a rate between **0 and 100 %** (the box
-and the slider stay in sync; out-of-range numbers are clamped). The tax is calculated
-on the sum of every **debit** line and appears as its own row just above the totals.
+Add as many as you need — **State Tax**, **Lodging Tax**, **City / Occupancy Tax**,
+**CC Processing Fee**, **Resort Fee**, **Cleaning Fee**, or a custom one. Each row has
+its own name, a **%** or **flat $** mode, and an on/off tick. Every enabled row prints
+as its own line on the folio, exactly like a Cloudbeds folio does.
+
+A **%** row is charged on the sum of every **debit** (charge) line — never on another
+tax. So if the total reads **$0.00**, it's because there are no charges yet: add a room
+charge first and it fills in. The running readout under the list always shows
+`Charges → Taxes & fees → Total` so you can see the calculation live.
+
+Two ways to lay them out:
+
+- **Summary lines** (default) — one line per tax at the bottom, charged on the whole stay.
+- **Per night** — tick *Repeat taxes & fees under each night* in **Add room charge**, and
+  each night gets its own Room rate + State Tax + CC Processing Fee lines. Ticking this
+  turns the summary lines off automatically so nothing is counted twice.
 
 ### Output
 

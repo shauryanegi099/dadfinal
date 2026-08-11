@@ -15,6 +15,24 @@ const HOTEL = {
 
 const ROOM_TYPES = ['DOUBLE STANDARD', 'STANDARD KING', 'STANDARD KING SUIT'];
 
+/* Ready-made rows for the Taxes & fees list. kind: 'pct' of all charges, or 'flat'. */
+const FEE_PRESETS = [
+  { label:'State Tax',           kind:'pct',  value:'9'   },
+  { label:'Lodging Tax',         kind:'pct',  value:'9'   },
+  { label:'City / Occupancy Tax',kind:'pct',  value:'0'   },
+  { label:'CC Processing Fee',   kind:'pct',  value:'3'   },
+  { label:'Resort Fee',          kind:'flat', value:'0'   },
+  { label:'Cleaning Fee',        kind:'flat', value:'0'   },
+  { label:'Custom…',             kind:'pct',  value:'0'   }
+];
+
+/* One-click line types for the charges list. */
+const CHARGE_PRESETS = [
+  'Room rate', 'State Tax', 'CC Processing Fee', 'Resort Fee', 'Parking',
+  'Pet Fee', 'Cleaning Fee', 'Early Check-in', 'Late Check-out',
+  'Miscellaneous', 'Adjustment', 'Refund'
+];
+
 /* 100px === 1 inch */
 const SIZES = {
   'letter-landscape': { w:1100, h:850,  fmt:'letter', ori:'landscape', wIn:11,    hIn:8.5  },
@@ -40,9 +58,14 @@ function emptyState () {
              docTitle:'Guest Folio', showHeader:true, showBalance:false, pageSize:'letter-landscape' },
     guest: { name:'', folio:'', email:'', phone:'' },
     stay : { checkIn:'', checkOut:'', nights:'', resDate:'', source:'', origin:'', srcId:'', cancelFee:'' },
-    tax  : { enabled:false, label:'Tax', rate:'' },
+    fees : [],                 /* {label, kind:'pct'|'flat', value, on} */
+    feesAuto: true,            /* print each enabled fee as a summary line */
     lines: []
   };
+}
+
+function blankFee (p) {
+  return Object.assign({ label:'Tax', kind:'pct', value:'0', on:true }, p || {});
 }
 
 /* Shown the very first time the app is opened, so the receptionist can see an
@@ -116,6 +139,16 @@ function daysBetween (a, b) {
   return n >= 0 ? n : null;
 }
 
+/* "2026-08-05" + 2 -> "2026-08-07" */
+function addDays (iso, n) {
+  if (!iso) return '';
+  const d = new Date(iso + 'T00:00');
+  if (isNaN(d)) return iso;
+  d.setDate(d.getDate() + n);
+  const p = v => String(v).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 function save () {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
   flashSaved();
@@ -125,11 +158,23 @@ function load () {
     const raw = localStorage.getItem(STORE_KEY);
     if (!raw) return null;
     const p = JSON.parse(raw), b = emptyState();
+
+    /* migrate the old single-tax shape into the fees list */
+    let fees = Array.isArray(p.fees) ? p.fees.map(f => blankFee(f)) : null;
+    if (!fees) {
+      fees = [];
+      if (p.tax && (p.tax.enabled || num(p.tax.rate))) {
+        fees.push(blankFee({ label:p.tax.label || 'Tax', kind:'pct',
+                             value:String(p.tax.rate || '0'), on:!!p.tax.enabled }));
+      }
+    }
+
     return {
       doc  : Object.assign(b.doc,   p.doc   || {}),
       guest: Object.assign(b.guest, p.guest || {}),
       stay : Object.assign(b.stay,  p.stay  || {}),
-      tax  : Object.assign(b.tax,   p.tax   || {}),
+      fees : fees,
+      feesAuto: p.feesAuto !== false,
       lines: Array.isArray(p.lines) ? p.lines.map(l => Object.assign(blankLine(), l)) : []
     };
   } catch (e) { return null; }
@@ -146,29 +191,41 @@ function flashSaved () {
 
 /* ---------------------------------------------------------------- tax logic */
 
-function taxAmount () {
-  const rate = Math.min(100, Math.max(0, num(state.tax.rate) || 0));
-  const base = state.lines.reduce((s, l) => s + (num(l.debit) || 0), 0);
-  return { rate, base, amount: base * rate / 100 };
+/* Percentages are charged on real charge lines only, never on other taxes. */
+function chargeBase () {
+  return state.lines.reduce((s, l) => s + (l.fee ? 0 : (num(l.debit) || 0)), 0);
 }
 
-/* User lines plus the auto-generated tax line, in print order. */
+function feeValue (fee, base) {
+  const v = num(fee.value) || 0;
+  return fee.kind === 'flat' ? v : base * Math.min(100, Math.max(0, v)) / 100;
+}
+
+function feeLabel (fee) {
+  const v = num(fee.value) || 0;
+  return fee.kind === 'flat' ? (fee.label || 'Fee')
+                             : `${fee.label || 'Tax'} (${Math.min(100, Math.max(0, v))}%)`;
+}
+
+/* User lines plus the auto-generated tax/fee summary lines, in print order. */
 function effectiveLines () {
   const lines = state.lines.slice();
-  const t = taxAmount();
-  if (state.tax.enabled && t.rate > 0 && state.lines.length) {
+  if (!state.feesAuto) return lines;
+
+  const base = chargeBase();
+  state.fees.filter(f => f.on).forEach(f => {
     lines.push({
       resId : state.guest.folio,
       dt    : state.stay.checkOut || state.stay.checkIn,
       name  : state.guest.name,
       room  : '',
-      type  : `${state.tax.label || 'Tax'} (${t.rate}%)`,
+      type  : feeLabel(f),
       qty   : '',
-      debit : t.amount.toFixed(2),
+      debit : feeValue(f, base).toFixed(2),
       credit: '',
-      _tax  : true
+      fee   : true
     });
-  }
+  });
   return lines;
 }
 
@@ -268,7 +325,7 @@ function renderFolio () {
       `<table class="f-table">
          <colgroup>
            <col style="width:12.5%"><col style="width:9.5%"><col style="width:17%"><col style="width:14.5%">
-           <col style="width:10%"><col style="width:12.5%"><col style="width:11%"><col style="width:13%">
+           <col style="width:10%"><col style="width:10.5%"><col style="width:12.5%"><col style="width:13.5%">
          </colgroup>
          <thead><tr>
            <th>RES ID</th><th>DATE/TIME</th><th>NAME</th><th>ROOM</th>
@@ -296,8 +353,10 @@ function fitPreview () {
   const cfg    = SIZES[state.doc.pageSize] || SIZES['letter-landscape'];
   const scroll = $('previewScroll'), stage = $('previewStage'), page = $('page');
 
+  /* clamp: a narrow/hidden pane gives a negative width, and a negative scale
+     renders the whole folio mirrored and microscopic */
   const avail = scroll.clientWidth - 44;
-  const scale = Math.min(1, avail / cfg.w);
+  const scale = Math.min(1, Math.max(0.2, avail / cfg.w));
 
   stage.style.transform = `scale(${scale})`;
   stage.style.height    = (page.offsetHeight * scale) + 'px';
@@ -317,6 +376,92 @@ function applyPageSize () {
 /* =========================================================================
    LINE ITEM EDITOR
    ========================================================================= */
+
+/* =========================================================================
+   TAXES & FEES EDITOR
+   ========================================================================= */
+
+function renderFees () {
+  const host = $('feeList');
+
+  const rows = state.fees.map((f, i) => `
+    <div class="fee-card" data-i="${i}">
+      <label class="fee-on" title="Include this row">
+        <input type="checkbox" data-k="on" ${f.on ? 'checked' : ''}>
+      </label>
+      <input class="fee-label" type="text" data-k="label" value="${esc(f.label)}"
+             placeholder="State Tax" autocomplete="off">
+      <select class="fee-kind" data-k="kind">
+        <option value="pct"  ${f.kind === 'pct'  ? 'selected' : ''}>%</option>
+        <option value="flat" ${f.kind === 'flat' ? 'selected' : ''}>$</option>
+      </select>
+      <input class="fee-val" type="text" inputmode="decimal" data-k="value"
+             value="${esc(f.value)}" placeholder="0" autocomplete="off">
+      <button class="icon-btn del" data-act="del" type="button" title="Remove">&times;</button>
+    </div>`).join('');
+
+  host.innerHTML = rows || '<div class="line-empty">No taxes or fees yet — add one below.</div>';
+  renderFeeSummary();
+}
+
+function renderFeeSummary () {
+  const base   = chargeBase();
+  const on     = state.fees.filter(f => f.on);
+  const total  = on.reduce((s, f) => s + feeValue(f, base), 0);
+  const perNight = state.lines.some(l => l.fee);
+
+  const parts = [
+    `<label class="fee-auto"><input type="checkbox" id="feesAuto" ${state.feesAuto ? 'checked' : ''}>
+       <span>Print each row as a summary line at the bottom</span></label>`,
+    `<div class="fee-nums">
+       <span>Charges <b>${money(base) || '$0.00'}</b></span>
+       <span>Taxes &amp; fees <b>${money(total) || '$0.00'}</b></span>
+       <span>Total <b>${money(base + total) || '$0.00'}</b></span>
+     </div>`
+  ];
+
+  if (on.some(f => f.kind === 'pct') && base === 0) {
+    parts.push(`<div class="fee-warn">No charge lines yet, so every % row works out to
+      $0.00. Add a room charge above and the tax fills in automatically.</div>`);
+  }
+  if (perNight && state.feesAuto && on.length) {
+    parts.push(`<div class="fee-warn">Taxes are already written under each night
+      <em>and</em> summarised at the bottom — that double-counts them. Untick the box above.</div>`);
+  }
+
+  $('feeSummary').innerHTML = parts.join('');
+  $('feesAuto').addEventListener('change', e => {
+    state.feesAuto = e.target.checked;
+    renderFolio(); renderFeeSummary(); save();
+  });
+}
+
+function wireFeeList () {
+  const host = $('feeList');
+
+  host.addEventListener('input', e => {
+    const k = e.target.dataset.k;
+    if (!k || k === 'on') return;
+    const i = +e.target.closest('.fee-card').dataset.i;
+    state.fees[i][k] = e.target.value;
+    renderFolio(); renderFeeSummary(); save();
+  });
+
+  host.addEventListener('change', e => {
+    const k = e.target.dataset.k;
+    if (k !== 'on' && k !== 'kind') return;
+    const i = +e.target.closest('.fee-card').dataset.i;
+    state.fees[i][k] = k === 'on' ? e.target.checked : e.target.value;
+    renderFolio(); renderFeeSummary(); save();
+  });
+
+  host.addEventListener('click', e => {
+    const btn = e.target.closest('[data-act="del"]');
+    if (!btn) return;
+    state.fees.splice(+btn.closest('.fee-card').dataset.i, 1);
+    renderFees(); renderFolio(); save();
+  });
+}
 
 function renderLines () {
   const host = $('lineList');
@@ -368,7 +513,7 @@ function wireLineList () {
     if (!k) return;
     const i = +e.target.closest('.line-card').dataset.i;
     state.lines[i][k] = e.target.value;
-    renderFolio();
+    renderFolio(); renderFeeSummary();
     save();
   });
 
@@ -384,13 +529,13 @@ function wireLineList () {
     if (act === 'up' && i > 0) state.lines.splice(i - 1, 0, state.lines.splice(i, 1)[0]);
     if (act === 'dn' && i < state.lines.length - 1) state.lines.splice(i + 1, 0, state.lines.splice(i, 1)[0]);
 
-    renderLines(); renderFolio(); save();
+    renderLines(); renderFolio(); renderFeeSummary(); save();
   });
 }
 
 function addLine (line) {
   state.lines.push(Object.assign(blankLine(), line));
-  renderLines(); renderFolio(); save();
+  renderLines(); renderFolio(); renderFeeSummary(); save();
   const cards = $('lineList').querySelectorAll('.line-card');
   if (cards.length) cards[cards.length - 1].scrollIntoView({ behavior:'smooth', block:'nearest' });
 }
@@ -407,16 +552,13 @@ const FIELDS = {
   s_resdate:['stay','resDate'], s_source:['stay','source'], s_origin:['stay','origin'],
   s_srcid:['stay','srcId'], s_cancelfee:['stay','cancelFee'],
 
-  t_label:['tax','label'], t_rate:['tax','rate'],
-
   d_printed:['doc','printedAt'], d_dashtitle:['doc','dashTitle'], d_doctitle:['doc','docTitle']
 };
-const CHECKS = { t_enabled:['tax','enabled'], d_showheader:['doc','showHeader'], d_showbalance:['doc','showBalance'] };
+const CHECKS = { d_showheader:['doc','showHeader'], d_showbalance:['doc','showBalance'] };
 
 function fillForm () {
   for (const id in FIELDS) { const [sec, k] = FIELDS[id]; $(id).value = state[sec][k] ?? ''; }
   for (const id in CHECKS) { const [sec, k] = CHECKS[id]; $(id).checked = !!state[sec][k]; }
-  $('t_range').value  = Math.min(100, Math.max(0, num(state.tax.rate) || 0));
   $('pageSize').value = state.doc.pageSize;
 }
 
@@ -431,14 +573,7 @@ function wireForm () {
         const n = daysBetween(state.stay.checkIn, state.stay.checkOut);
         if (n != null) { state.stay.nights = String(n); $('s_nights').value = n; }
       }
-      if (id === 't_rate') {
-        const r = Math.min(100, Math.max(0, num(e.target.value) || 0));
-        if (num(e.target.value) != null && num(e.target.value) !== r) {
-          state.tax.rate = String(r); e.target.value = r;      /* clamp to 0–100 */
-        }
-        $('t_range').value = r;
-      }
-      renderFolio(); save();
+      renderFolio(); renderFeeSummary(); save();
     });
   }
 
@@ -447,10 +582,14 @@ function wireForm () {
     $(id).addEventListener('change', e => { state[sec][k] = e.target.checked; renderFolio(); save(); });
   }
 
-  $('t_range').addEventListener('input', e => {
-    state.tax.rate = e.target.value;
-    $('t_rate').value = e.target.value;
-    renderFolio(); save();
+  /* ---- taxes & fees ---- */
+  $('btnAddFee').addEventListener('click', () => {
+    const p = FEE_PRESETS[+$('feePreset').value] || FEE_PRESETS[0];
+    state.fees.push(blankFee({ label:p.label === 'Custom…' ? '' : p.label,
+                               kind:p.kind, value:p.value, on:true }));
+    renderFees(); renderFolio(); save();
+    const cards = $('feeList').querySelectorAll('.fee-card');
+    if (cards.length) cards[cards.length - 1].querySelector('.fee-label').focus();
   });
 
   $('pageSize').addEventListener('change', e => {
@@ -460,22 +599,43 @@ function wireForm () {
 
   /* ---- quick add: room charge ---- */
   $('btnAddRoom').addEventListener('click', () => {
-    const type   = $('q_roomtype').value;
-    const nights = num($('q_nights').value);
-    const rate   = num($('q_rate').value);
-    const n      = nights == null ? (num(state.stay.nights) || 1) : nights;
-    const total  = rate == null ? null : rate * n;
+    const type     = $('q_roomtype').value;
+    const room     = $('q_roomno').value;
+    const nights   = num($('q_nights').value);
+    const rate     = num($('q_rate').value);
+    const n        = Math.max(1, nights == null ? (num(state.stay.nights) || 1) : nights);
+    const start    = $('q_date').value || state.stay.checkIn;
+    const perNight = $('q_pernight').checked;
+    const withFees = $('q_withfees').checked;
 
-    addLine({
-      resId : state.guest.folio,
-      dt    : $('q_date').value || state.stay.checkIn,
-      name  : state.guest.name,
-      room  : $('q_roomno').value,
-      type  : `Room Charge - ${type}` + (rate != null ? ` - ${n} night(s) @ $${fixed2(rate)}` : ''),
-      qty   : String(n),
-      debit : total == null ? '' : total.toFixed(2),
-      credit: ''
-    });
+    const common = { resId:state.guest.folio, name:state.guest.name, room:room };
+    const batch  = [];
+
+    if (perNight) {
+      for (let i = 0; i < n; i++) {
+        const d = addDays(start, i);
+        batch.push(Object.assign({}, common, {
+          dt:d, type:`Room rate - ${type}`, qty:'1',
+          debit: rate == null ? '' : rate.toFixed(2), credit:''
+        }));
+        if (withFees) {
+          state.fees.filter(f => f.on).forEach(f => batch.push(Object.assign({}, common, {
+            dt:d, type:feeLabel(f), qty:'',
+            debit: feeValue(f, rate || 0).toFixed(2), credit:'', fee:true
+          })));
+        }
+      }
+    } else {
+      batch.push(Object.assign({}, common, {
+        dt:start, type:`Room rate - ${type}`, qty:String(n),
+        debit: rate == null ? '' : (rate * n).toFixed(2), credit:''
+      }));
+    }
+
+    batch.forEach(l => state.lines.push(Object.assign(blankLine(), l)));
+    if (withFees) state.feesAuto = false;      /* they're already on each night */
+
+    renderLines(); renderFolio(); renderFeeSummary(); save();
     $('q_rate').value = ''; $('q_nights').value = '';
   });
 
@@ -505,16 +665,20 @@ function wireForm () {
     $('p_amount').value = '';
   });
 
-  $('btnAddLine').addEventListener('click', () => addLine({
-    resId: state.guest.folio, name: state.guest.name
-  }));
+  $('btnAddPreset').addEventListener('click', () => {
+    const label = $('chargePreset').value;
+    addLine({
+      resId: state.guest.folio, name: state.guest.name,
+      dt: state.stay.checkIn, type: label === '(blank line)' ? '' : label
+    });
+  });
 
   $('btnReset').addEventListener('click', () => {
     if (!confirm('Start a new blank folio? The current one will be cleared.')) return;
     const size = state.doc.pageSize;
     state = emptyState();
     state.doc.pageSize = size;
-    fillForm(); applyPageSize(); renderLines(); renderFolio(); save();
+    fillForm(); applyPageSize(); renderFees(); renderLines(); renderFolio(); save();
   });
 
   $('btnPrint').addEventListener('click', doPrint);
@@ -622,10 +786,17 @@ function init () {
   dl.innerHTML = ['N/A'].concat(ROOM_TYPES).map(v => `<option value="${esc(v)}">`).join('');
   document.body.appendChild(dl);
 
+  $('feePreset').innerHTML =
+    FEE_PRESETS.map((p, i) => `<option value="${i}">${esc(p.label)}</option>`).join('');
+  $('chargePreset').innerHTML =
+    ['(blank line)'].concat(CHARGE_PRESETS).map(v => `<option>${esc(v)}</option>`).join('');
+
   fillForm();
   wireForm();
   wireLineList();
+  wireFeeList();
   applyPageSize();
+  renderFees();
   renderLines();
   renderFolio();
 }
