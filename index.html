@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presque Isle Hotel — Guest Folio Generator</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">PI</div>
+    <div class="brand-text">
+      <strong>Presque Isle Hotel</strong>
+      <span>Guest Folio Generator</span>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <span id="saveState" class="save-state">Saved</span>
+    <select id="pageSize" class="mini-select" title="Paper size">
+      <option value="letter-landscape">Letter · Landscape</option>
+      <option value="letter-portrait">Letter · Portrait</option>
+      <option value="a4-landscape">A4 · Landscape</option>
+      <option value="a4-portrait">A4 · Portrait</option>
+    </select>
+    <button id="btnReset" class="btn btn-ghost" type="button">New folio</button>
+    <button id="btnPrint" class="btn btn-ghost" type="button">Print</button>
+    <button id="btnPdf" class="btn btn-primary" type="button">Download PDF</button>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- ============ FORM ============ -->
+  <section class="panel form-panel" aria-label="Folio details">
+
+    <details class="group" open>
+      <summary>Guest</summary>
+      <div class="grid">
+        <label class="field span2">
+          <span>Guest name</span>
+          <input id="g_name" type="text" placeholder="e.g. Jordan Avery" autocomplete="off">
+        </label>
+        <label class="field span2">
+          <span>Folio / Reservation no.</span>
+          <input id="g_folio" type="text" placeholder="e.g. 9600000000001" autocomplete="off">
+        </label>
+        <label class="field span2">
+          <span>Email</span>
+          <input id="g_email" type="text" placeholder="guest@example.com" autocomplete="off">
+        </label>
+        <label class="field span2">
+          <span>Phone</span>
+          <input id="g_phone" type="text" placeholder="+1 207 555 0142" autocomplete="off">
+        </label>
+      </div>
+      <p class="hint">Every field is optional — leave anything blank and it simply won't print.</p>
+    </details>
+
+    <details class="group" open>
+      <summary>Stay &amp; reservation</summary>
+      <div class="grid">
+        <label class="field">
+          <span>Check-in</span>
+          <input id="s_checkin" type="date">
+        </label>
+        <label class="field">
+          <span>Check-out</span>
+          <input id="s_checkout" type="date">
+        </label>
+        <label class="field">
+          <span>Nights</span>
+          <input id="s_nights" type="number" min="0" step="1" placeholder="auto">
+        </label>
+        <label class="field">
+          <span>Reservation date</span>
+          <input id="s_resdate" type="date">
+        </label>
+        <label class="field">
+          <span>Source</span>
+          <input id="s_source" type="text" list="sourceList" placeholder="Booking.com" autocomplete="off">
+          <datalist id="sourceList">
+            <option>Booking.com</option><option>Expedia</option><option>Airbnb</option>
+            <option>Hotels.com</option><option>Website</option><option>Phone</option>
+            <option>Walk-in</option><option>Corporate</option>
+          </datalist>
+        </label>
+        <label class="field">
+          <span>Origin</span>
+          <input id="s_origin" type="text" placeholder="(optional)" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Source reservation ID</span>
+          <input id="s_srcid" type="text" placeholder="e.g. 5900000001" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Cancellation fee</span>
+          <input id="s_cancelfee" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off">
+        </label>
+      </div>
+    </details>
+
+    <details class="group" open>
+      <summary>Add room charge</summary>
+      <div class="grid">
+        <label class="field span2">
+          <span>Room type</span>
+          <select id="q_roomtype">
+            <option value="DOUBLE STANDARD">DOUBLE STANDARD</option>
+            <option value="STANDARD KING">STANDARD KING</option>
+            <option value="STANDARD KING SUIT">STANDARD KING SUIT</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Room no.</span>
+          <input id="q_roomno" type="text" placeholder="N/A" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Nights</span>
+          <input id="q_nights" type="number" min="0" step="1" placeholder="1">
+        </label>
+        <label class="field">
+          <span>Rate / night</span>
+          <input id="q_rate" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Date</span>
+          <input id="q_date" type="date">
+        </label>
+      </div>
+      <button id="btnAddRoom" class="btn btn-soft full" type="button">+ Add room charge</button>
+    </details>
+
+    <details class="group" open>
+      <summary>Add payment</summary>
+      <div class="grid">
+        <label class="field">
+          <span>Method</span>
+          <select id="p_method">
+            <option value="Credit Card - master">Credit Card — Mastercard</option>
+            <option value="Credit Card - visa">Credit Card — Visa</option>
+            <option value="Credit Card - amex">Credit Card — Amex</option>
+            <option value="Credit Card - discover">Credit Card — Discover</option>
+            <option value="Debit Card">Debit Card</option>
+            <option value="Cash">Cash</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Gift Card">Gift Card</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Card last 4</span>
+          <input id="p_last4" type="text" maxlength="4" inputmode="numeric" placeholder="4242" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Status</span>
+          <select id="p_status">
+            <option value="Payment Processed">Payment Processed</option>
+            <option value="Payment Authorized">Payment Authorized</option>
+            <option value="Payment Refunded">Payment Refunded</option>
+            <option value="Payment Pending">Payment Pending</option>
+            <option value="">— none —</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Gateway note</span>
+          <input id="p_gateway" type="text" placeholder="Gateway Connection - Cloudbeds Payments" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Amount</span>
+          <input id="p_amount" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Date</span>
+          <input id="p_date" type="date">
+        </label>
+      </div>
+      <button id="btnAddPayment" class="btn btn-soft full" type="button">+ Add payment</button>
+    </details>
+
+    <details class="group" open>
+      <summary>Tax</summary>
+      <div class="grid">
+        <label class="field checkline span2">
+          <input id="t_enabled" type="checkbox">
+          <span>Add a tax line automatically</span>
+        </label>
+        <label class="field">
+          <span>Tax label</span>
+          <input id="t_label" type="text" placeholder="Tax" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Tax rate %</span>
+          <div class="rate-wrap">
+            <input id="t_rate" type="number" min="0" max="100" step="0.01" placeholder="0">
+            <input id="t_range" type="range" min="0" max="100" step="0.5" value="0">
+          </div>
+        </label>
+      </div>
+      <p class="hint">Applies to the sum of all <strong>debit</strong> lines below. Range 0–100%.</p>
+    </details>
+
+    <details class="group" open>
+      <summary>Charges &amp; payments</summary>
+      <div id="lineList" class="line-list"></div>
+      <button id="btnAddLine" class="btn btn-soft full" type="button">+ Add blank line</button>
+    </details>
+
+    <details class="group">
+      <summary>Document header</summary>
+      <div class="grid">
+        <label class="field span2">
+          <span>Printed date &amp; time (top-left)</span>
+          <input id="d_printed" type="datetime-local">
+        </label>
+        <label class="field span2">
+          <span>Header title (top-centre)</span>
+          <input id="d_dashtitle" type="text" placeholder="Presque Isle Hotel - Nextgen dashboard" autocomplete="off">
+        </label>
+        <label class="field span2">
+          <span>Document title</span>
+          <input id="d_doctitle" type="text" placeholder="Guest Folio" autocomplete="off">
+        </label>
+        <label class="field checkline span2">
+          <input id="d_showheader" type="checkbox" checked>
+          <span>Show the printed date / header title line</span>
+        </label>
+        <label class="field checkline span2">
+          <input id="d_showbalance" type="checkbox">
+          <span>Show a “Balance due” row under the totals</span>
+        </label>
+      </div>
+      <p class="hint">Hotel name, address, phone and email are fixed and always print exactly as on the sample folio.</p>
+    </details>
+
+  </section>
+
+  <!-- ============ PREVIEW ============ -->
+  <section class="panel preview-panel" aria-label="Live preview">
+    <div class="preview-bar">
+      <span class="preview-label">Live preview</span>
+      <span id="pageCount" class="page-count"></span>
+    </div>
+    <div class="preview-scroll" id="previewScroll">
+      <div class="preview-stage" id="previewStage">
+        <div class="page" id="page"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="busy" id="busy" hidden><div class="busy-box"><div class="spinner"></div><span id="busyText">Building PDF…</span></div></div>
+
+<script src="vendor/html2canvas.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
