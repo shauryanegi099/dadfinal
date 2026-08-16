@@ -68,25 +68,7 @@ function blankFee (p) {
   return Object.assign({ label:'Tax', kind:'pct', value:'0', on:true }, p || {});
 }
 
-/* Shown the very first time the app is opened, so the receptionist can see an
-   exact match of the reference folio before clearing it with “New folio”. */
-function sampleState () {
-  const s = emptyState();
-  s.doc.printedAt = '2026-08-05T11:21';
-  /* Fictional placeholder guest — never put real guest details in here. */
-  s.guest = { name:'Jordan Avery', folio:'9600000000001',
-              email:'jordan.avery@example.com', phone:'+1 207 555 0142' };
-  s.stay  = { checkIn:'2026-08-05', checkOut:'2026-08-06', nights:'1', resDate:'2026-03-30',
-              source:'Booking.com', origin:'', srcId:'5900000001', cancelFee:'0' };
-  s.lines = [{
-    resId:'9600000000001', dt:'2026-07-20', name:'Jordan Avery', room:'N/A',
-    type:'Credit Card - master x4242 - Payment Processed (Gateway Connection - Cloudbeds Payments)',
-    qty:'', debit:'', credit:'145.60'
-  }];
-  return s;
-}
-
-let state = load() || sampleState();
+let state = load() || emptyState();   /* always start blank */
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -349,11 +331,15 @@ function renderFolio () {
 
 /* ------------------------------------------------------------ preview fit */
 
+const previewOpen = () => !$('previewOverlay').hidden;
+
 function fitPreview () {
+  if (!previewOpen()) return;                 /* folio sits off-screen otherwise */
+
   const cfg    = SIZES[state.doc.pageSize] || SIZES['letter-landscape'];
   const scroll = $('previewScroll'), stage = $('previewStage'), page = $('page');
 
-  /* clamp: a narrow/hidden pane gives a negative width, and a negative scale
+  /* clamp: a narrow pane gives a negative width, and a negative scale
      renders the whole folio mirrored and microscopic */
   const avail = scroll.clientWidth - 44;
   const scale = Math.min(1, Math.max(0.2, avail / cfg.w));
@@ -363,7 +349,18 @@ function fitPreview () {
 
   const pages = Math.max(1, Math.ceil((page.offsetHeight - PAGE_SLACK) / cfg.h));
   $('pageCount').textContent =
-    `${cfg.wIn}in × ${cfg.hIn}in · ${pages} page${pages > 1 ? 's' : ''} · ${Math.round(scale * 100)}%`;
+    `${cfg.wIn}in × ${cfg.hIn}in · ${pages} page${pages > 1 ? 's' : ''}`;
+}
+
+function openPreview () {
+  $('previewStage').appendChild($('page'));
+  $('previewOverlay').hidden = false;
+  fitPreview();
+}
+
+function closePreview () {
+  $('pageHost').appendChild($('page'));       /* back to natural size, off-screen */
+  $('previewOverlay').hidden = true;
 }
 
 function applyPageSize () {
@@ -684,6 +681,12 @@ function wireForm () {
   $('btnPrint').addEventListener('click', doPrint);
   $('btnPdf').addEventListener('click', doPdf);
 
+  $('btnPreview').addEventListener('click', openPreview);
+  $('btnClosePreview').addEventListener('click', closePreview);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && previewOpen()) closePreview();
+  });
+
   window.addEventListener('resize', fitPreview);
 }
 
@@ -706,21 +709,19 @@ function busy (on, text) {
 async function doPdf () {
   const cfg   = SIZES[state.doc.pageSize] || SIZES['letter-landscape'];
   const page  = $('page');
-  const stage = $('previewStage');
 
   if (!window.html2canvas || !window.jspdf) {
-    alert('PDF libraries did not load. Use the Print button and choose “Save as PDF” instead.');
+    alert('PDF libraries did not load. Open the preview and use Print, then choose “Save as PDF”.');
     return;
   }
 
   busy(true);
-  const prevTransform = stage.style.transform;
-  const prevHeight    = stage.style.height;
+  const wasOpen = previewOpen();
 
   try {
-    /* capture at natural size — html2canvas does not handle CSS transforms well */
-    stage.style.transform = 'none';
-    stage.style.height    = 'auto';
+    /* capture at natural size — html2canvas does not handle CSS transforms well.
+       #pageHost holds the folio unscaled, so park it there for the shot. */
+    if (wasOpen) $('pageHost').appendChild(page);
     /* setTimeout, not rAF — rAF never fires in a backgrounded tab */
     await new Promise(r => setTimeout(r, 40));
 
@@ -760,9 +761,7 @@ async function doPdf () {
     console.error(err);
     alert('Could not build the PDF. Use the Print button and choose “Save as PDF” instead.');
   } finally {
-    stage.style.transform = prevTransform;
-    stage.style.height    = prevHeight;
-    fitPreview();
+    if (wasOpen) { $('previewStage').appendChild(page); fitPreview(); }
     busy(false);
   }
 }

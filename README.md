@@ -1,8 +1,7 @@
 # Presque Isle Hotel — Guest Folio Generator
 
-A single-page tool for the front desk: fill in the guest's details, watch the folio
-build itself on the right, then hand over a PDF that matches the hotel's standard
-folio exactly.
+A single-page tool for the front desk. Fill in the boxes from top to bottom, press
+**Download PDF**, done. The PDF matches the hotel's standard folio exactly.
 
 ## Opening it
 
@@ -13,15 +12,23 @@ Works in Chrome, Edge, Safari and Firefox.
 
 ## Using it
 
-| Panel | What it does |
+One column, six numbered steps, top to bottom:
+
+| Step | What it does |
 |---|---|
-| **Guest** | Name, folio / reservation number, email, phone |
-| **Stay & reservation** | Check-in, check-out, nights, source, IDs, cancellation fee |
-| **Add room charge** | Room type + nights + rate → one priced line per night |
-| **Add payment** | Card type, last 4, status, gateway note → adds a credit line |
-| **Taxes & fees** | Any number of named taxes/fees — State Tax, CC Processing Fee, … |
-| **Charges & payments** | Every line, fully editable, reorderable, with presets |
-| **Document header** | Printed timestamp, header titles, balance-due row |
+| **1 · Guest details** | Name, reservation number, email, phone |
+| **2 · The stay** | Check-in, check-out, nights, who they booked through, cancellation fee |
+| **3 · Room charge** | Room type + nights + price → one priced line per night |
+| **4 · Taxes & fees** | Any number of named taxes — State Tax, CC Processing Fee, … |
+| **5 · Payment taken** | Card type, last 4, amount → adds a credit line |
+| **6 · What's on the bill** | Every line, fully editable and reorderable |
+
+**Extra settings** at the bottom is collapsed and safe to ignore — paper size, the
+date printed on top, and the "Clear everything" button live there.
+
+There's no preview cluttering the screen. If you want to check the folio before
+printing, press **Look at it first** in the bar at the bottom; **Esc** or **Close**
+takes you back to the form.
 
 **Every field is optional.** Anything left blank simply doesn't print, and a section
 with nothing in it is dropped from the folio entirely.
@@ -55,17 +62,17 @@ Two ways to lay them out:
 
 ### Output
 
-- **Download PDF** — saves straight to your Downloads folder as
-  `Folio-<Guest>-<ReservationNo>.pdf`. Paper size follows the selector in the toolbar
-  (Letter/A4, landscape/portrait — Letter Landscape matches the standard folio).
-  Long folios split across pages automatically.
-- **Print** — opens the normal print dialog if you'd rather print or use the system
-  "Save as PDF".
+- **Download PDF** — the big green button, always visible at the bottom. Saves to your
+  Downloads folder as `Folio-<Guest>-<ReservationNo>.pdf`. Paper size comes from *Extra
+  settings* (Letter Landscape is the normal one). Long folios split across pages
+  automatically.
+- **Print** — inside the preview, if you'd rather print on paper.
 
 ### Saving
 
 The folio you're working on is kept in the browser automatically, so closing the tab
-by accident loses nothing. **New folio** clears it and starts a blank one.
+by accident loses nothing. To start fresh, open **Extra settings** and press
+*Clear everything and start a new folio*.
 
 ## What's fixed vs. what changes
 
